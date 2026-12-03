@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using AIOrchestator.Models;
 
 namespace AIOrchestator.Services;
@@ -6,13 +5,17 @@ namespace AIOrchestator.Services;
 public class CodexRunner
 {
     private readonly string _codexPath;
+    private readonly ProcessRunner _processRunner;
 
-    public CodexRunner(string codexPath)
+    public CodexRunner(
+        string codexPath,
+        ProcessRunner processRunner)
     {
         _codexPath = codexPath;
+        _processRunner = processRunner;
     }
 
-    public async Task<ExecutionResult> RunAsync(
+    public Task<ExecutionResult> RunAsync(
         CodingTask task,
         string workingDirectory,
         TimeSpan timeout,
@@ -20,80 +23,22 @@ public class CodexRunner
     {
         string prompt = PromptBuilder.BuildPrompt(task);
 
-        ProcessStartInfo startInfo = new()
+        string[] arguments =
         {
-            FileName = _codexPath,
-            WorkingDirectory = workingDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
+            "--ask-for-approval",
+            "never",
+            "exec",
+            "--sandbox",
+            "workspace-write",
+            prompt
         };
 
-        startInfo.ArgumentList.Add("--ask-for-approval");
-        startInfo.ArgumentList.Add("never");
-        startInfo.ArgumentList.Add("exec");
-        startInfo.ArgumentList.Add("--sandbox");
-        startInfo.ArgumentList.Add("workspace-write");
-        startInfo.ArgumentList.Add(prompt);
-
-        using Process process = new()
-        {
-            StartInfo = startInfo
-        };
-
-        using CancellationTokenSource timeoutSource = new(timeout);
-
-        using CancellationTokenSource linkedSource =
-            CancellationTokenSource.CreateLinkedTokenSource(
-                timeoutSource.Token,
-                cancellationToken
-            );
-
-        DateTime startedAt = DateTime.UtcNow;
-
-        linkedSource.Token.ThrowIfCancellationRequested();
-
-        process.Start();
-
-        Task<string> outputTask =
-            process.StandardOutput.ReadToEndAsync();
-
-        Task<string> errorTask =
-            process.StandardError.ReadToEndAsync();
-
-        bool timedOut = false;
-        bool cancelled = false;
-
-        try
-        {
-            await process.WaitForExitAsync(linkedSource.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            cancelled = cancellationToken.IsCancellationRequested;
-            timedOut = !cancelled &&
-                       timeoutSource.IsCancellationRequested;
-
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-            }
-
-            await process.WaitForExitAsync();
-        }
-
-        await Task.WhenAll(outputTask, errorTask);
-
-        return new ExecutionResult
-        {
-            ExitCode = process.ExitCode,
-            StandardOutput = await outputTask,
-            StandardError = await errorTask,
-            StartedAt = startedAt,
-            CompletedAt = DateTime.UtcNow,
-            TimedOut = timedOut,
-            Cancelled = cancelled
-        };
+        return _processRunner.RunAsync(
+            _codexPath,
+            arguments,
+            workingDirectory,
+            timeout,
+            cancellationToken
+        );
     }
 }

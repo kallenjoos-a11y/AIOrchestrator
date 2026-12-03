@@ -9,7 +9,13 @@ string home = Environment.GetFolderPath(
 string codexPath = Path.Combine(
     home, ".npm-global", "bin", "codex");
 
-CodexRunner runner = new CodexRunner(codexPath);
+ProcessRunner processRunner = new ProcessRunner();
+
+CodexRunner runner = new CodexRunner(
+    codexPath,
+    processRunner
+);
+
 TaskWorker worker = new TaskWorker(queue, runner);
 
 bool running = true;
