@@ -6,7 +6,7 @@ TaskQueue queue = new TaskQueue(storage);
 
 
 await TestCodexRunner();
-bool running = true;
+bool running = false;
 
 while (running)
 {
