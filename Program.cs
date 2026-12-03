@@ -3,10 +3,16 @@ using AIOrchestator.Services;
 
 TaskStorage storage = new TaskStorage("tasks.json");
 TaskQueue queue = new TaskQueue(storage);
+string home = Environment.GetFolderPath(
+    Environment.SpecialFolder.UserProfile);
 
+string codexPath = Path.Combine(
+    home, ".npm-global", "bin", "codex");
 
-await TestCodexRunner();
-bool running = false;
+CodexRunner runner = new CodexRunner(codexPath);
+TaskWorker worker = new TaskWorker(queue, runner);
+
+bool running = true;
 
 while (running)
 {
@@ -16,7 +22,8 @@ while (running)
     Console.WriteLine("2. View all tasks");
     Console.WriteLine("3. View pending tasks");
     Console.WriteLine("4. View task details");
-    Console.WriteLine("5. Exit");
+    Console.WriteLine("5. Process next pending task");
+    Console.WriteLine("6. Exit");
     Console.Write("\nSelect an option: ");
 
     switch (Console.ReadLine())
@@ -38,6 +45,10 @@ while (running)
             break;
 
         case "5":
+            await worker.ProcessNextTaskAsync();
+            break;
+
+        case "6":
         case null:
             running = false;
             break;
@@ -227,62 +238,4 @@ List<string> ReadList(string title)
     }
 
     return items;
-}
-
-async Task TestCodexRunner()
-{
-    CodingTask task = new CodingTask(
-        "Implement calculator power operation",
-        "Add a Power method to the Calculator class.",
-        "As a user, I want to raise numbers to a power.",
-        new List<string>
-        {
-            "Implement a Power method.",
-            "Update Program.cs to demonstrate it."
-        },
-        new List<string>
-        {
-            "Power(2, 3) returns 8.",
-            "Power(5, 0) returns 1."
-        },
-        "codex-test",
-        new List<string>
-        {
-            "Build the application.",
-            "Run the application and verify the results."
-        },
-        "Developer"
-    );
-
-    string home = Environment.GetFolderPath(
-        Environment.SpecialFolder.UserProfile);
-
-    string codexPath = Path.Combine(
-        home, ".npm-global", "bin", "codex");
-
-    string workspacePath = Path.Combine(
-        home, "agent-workspaces", "codex-test");
-
-    CodexRunner runner = new CodexRunner(codexPath);
-
-    Console.WriteLine("Starting Codex execution...");
-
-    ExecutionResult result = await runner.RunAsync(
-        task,
-        workspacePath,
-        TimeSpan.FromMinutes(10)
-    );
-
-    Console.WriteLine("\n=== Execution Results ===");
-    Console.WriteLine($"Success: {result.Success}");
-    Console.WriteLine($"Exit code: {result.ExitCode}");
-    Console.WriteLine($"Duration: {result.Duration}");
-    Console.WriteLine($"Timed out: {result.TimedOut}");
-    Console.WriteLine($"Cancelled: {result.Cancelled}");
-
-    Console.WriteLine("\n=== Standard Output ===");
-    Console.WriteLine(result.StandardOutput);
-
-    Console.WriteLine("\n=== Standard Error ===");
-    Console.WriteLine(result.StandardError);
 }
