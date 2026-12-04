@@ -72,7 +72,7 @@ public class TaskWorker
     
     private string? ResolveWorkspace(string repository)
     {
-        if (repository != "codex-test")
+        if (repository != "codex-test" && repository != "expense-tracker")
             return null;
 
         string home = Environment.GetFolderPath(
